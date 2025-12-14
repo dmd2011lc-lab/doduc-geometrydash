@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>Doduc Geometry Dash</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body{
+      margin:0; background:#020617; display:flex; justify-content:center; align-items:center; height:100vh; color:white; font-family:Arial;
+    }
+    canvas{background:#020617; border-radius:16px; box-shadow:0 15px 50px rgba(0,0,0,.7)}
+  </style>
+</head>
+<body>
+<canvas id="game" width="900" height="350"></canvas>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+let state = 'menu'; // menu | play | gameover
+
+// ===== PLAYER =====
+let player = {
+  x:120, y:250, size:32, vy:0,
+  gravity:0.9, jump:-15,
+  onGround:true, rot:0
+};
+
+// ===== LEVEL =====
+const spikes = [
+  {x:500},{x:650},{x:800},
+  {x:1000},{x:1150},
+  {x:1400},{x:1500},{x:1600}
+];
+
+const portals = [
+  {x:1200, type:'invert'}
+];
+
+let speed = 6;
+let scrollX = 0;
+let progress = 0;
+
+function reset(){
+  scrollX = 0;
+  player.y = 250;
+  player.vy = 0;
+  player.gravity = 0.9;
+  player.jump = -15;
+  state = 'play';
+}
+
+function jump(){
+  if(state==='menu'){ reset(); return; }
+  if(state==='gameover'){ reset(); return; }
+  if(player.onGround){
+    player.vy = player.jump;
+    player.onGround = false;
+  }
+}
+
+document.addEventListener('keydown',e=>{ if(e.code==='Space') jump(); });
+canvas.addEventListener('click',jump);
+
+function update(){
+  if(state!=='play') return;
+
+  scrollX += speed;
+  progress = Math.min(100, Math.floor(scrollX/18));
+
+  player.vy += player.gravity;
+  player.y += player.vy;
+  player.rot += 0.15;
+
+  if(player.gravity>0 && player.y>=250){ player.y=250; player.vy=0; player.onGround=true; }
+  if(player.gravity<0 && player.y<=40){ player.y=40; player.vy=0; player.onGround=true; }
+
+  // Spike collision
+  spikes.forEach(s=>{
+    let sx = s.x - scrollX + 120;
+    if(player.x < sx+30 && player.x+player.size > sx &&
+       player.y < 290 && player.y+player.size > 250){
+         state='gameover';
+    }
+  });
+
+  // Portal
+  portals.forEach(p=>{
+    let px = p.x - scrollX + 120;
+    if(player.x < px+30 && player.x+player.size > px){
+      if(p.type==='invert'){
+        player.gravity *= -1;
+        player.jump *= -1;
+        portals.length = 0;
+      }
+    }
+  });
+}
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  if(state==='menu'){
+    ctx.fillStyle='#38bdf8';
+    ctx.font='bold 48px Arial';
+    ctx.fillText('DODUC',320,140);
+    ctx.font='bold 32px Arial';
+    ctx.fillText('GEOMETRY DASH',250,190);
+    ctx.font='18px Arial';
+    ctx.fillText('Nhấn Space / Click để chơi',300,240);
+    return;
+  }
+
+  // Ground & ceiling
+  ctx.fillStyle='#0f172a';
+  ctx.fillRect(0,290,900,60);
+  ctx.fillRect(0,0,900,40);
+
+  // Player
+  ctx.save();
+  ctx.translate(player.x+16, player.y+16);
+  ctx.rotate(player.rot);
+  ctx.fillStyle='#38bdf8';
+  ctx.fillRect(-16,-16,32,32);
+  ctx.restore();
+
+  // Spikes
+  ctx.fillStyle='#ef4444';
+  spikes.forEach(s=>{
+    let x = s.x - scrollX + 120;
+    ctx.beginPath();
+    ctx.moveTo(x,290);
+    ctx.lineTo(x+15,250);
+    ctx.lineTo(x+30,290);
+    ctx.fill();
+  });
+
+  // Portal
+  portals.forEach(p=>{
+    let x = p.x - scrollX + 120;
+    ctx.strokeStyle='#a855f7';
+    ctx.lineWidth=4;
+    ctx.beginPath(); ctx.arc(x+15,200,18,0,Math.PI*2); ctx.stroke();
+  });
+
+  // HUD
+  ctx.fillStyle='white';
+  ctx.font='16px Arial';
+  ctx.fillText(progress+'%',10,25);
+
+  if(state==='gameover'){
+    ctx.font='36px Arial';
+    ctx.fillText('GAME OVER',320,170);
+    ctx.font='16px Arial';
+    ctx.fillText('Nhấn Space để chơi lại',330,210);
+  }
+}
+
+function loop(){ update(); draw(); requestAnimationFrame(loop); }
+loop();
+</script>
+</body>
+</html>
